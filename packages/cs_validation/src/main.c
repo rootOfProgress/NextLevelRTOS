@@ -1,7 +1,7 @@
-#define SV_YIELD_TASK __asm volatile ("mov r6, 2\n" \
+#define SV_YIELD_TASK __asm volatile ("movs r6, #2\n" \
                                   "svc 0\n")
 
-#define SV_PRINT __asm volatile ("mov r6, 1\n" \
+#define SV_PRINT __asm volatile ("movs r6, #1\n" \
                                   "svc 0\n")
 
 #include "os_api.h"

@@ -13,7 +13,7 @@ enum
 typedef struct am2302_readings
 {
   unsigned short rh;
-  unsigned short temp;
+  short temp;
   char crc;
   char flags;
 } Am2302Readings_t;

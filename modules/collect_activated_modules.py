@@ -12,7 +12,12 @@ extern_declarations = ""
 
 if __name__ == '__main__':
     dir_of_invokation = list(sys.argv)[1]
-    module_list = open(dir_of_invokation + "/../modules/mod.json")
+    # optional second argument: path to an alternative module config
+    # (e.g. for architectures that cannot run the default modules)
+    if len(sys.argv) > 2:
+        module_list = open(sys.argv[2])
+    else:
+        module_list = open(dir_of_invokation + "/../modules/mod.json")
     data = json.load(module_list)
 
     package_list="PACKAGES="

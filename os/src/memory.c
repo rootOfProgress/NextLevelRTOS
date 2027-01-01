@@ -286,10 +286,6 @@ void NO_OPT update_memory_statistic(MemoryLifetime_t *lifetime_info)
 
 unsigned int* __attribute__((optimize("O0"))) allocate(unsigned int size)
 {
-  // ST_DISABLE;
-  disable_irq();
-  lock_mutex((void*) &mutex);
-  unsigned int next_useable_chunk = 0;
 
   // 32kbyte is max locateable chunk
   // @todo: count total alloced etc
@@ -297,6 +293,12 @@ unsigned int* __attribute__((optimize("O0"))) allocate(unsigned int size)
   {
     return NULL;
   }
+
+  
+  // ST_DISABLE;
+  disable_irq();
+  lock_mutex((void*) &mutex);
+  unsigned int next_useable_chunk = 0;
 
   while ((size % 4) != 0)
   {

@@ -29,7 +29,7 @@ CpuRegister_t* prepare_cpu_register(unsigned int address, unsigned int buffer_si
   memset_byte((void*) address, STACK_SIZE - sizeof(CpuRegister_t), 0xA5);
 
   cpu_register->psr = THUMB_STATE;
-  cpu_register->pc = (unsigned int) task_function;
+  cpu_register->pc = (unsigned int) task_function & STACKED_PC_MASK;
   cpu_register->lr = (unsigned int) finish_task;
   return cpu_register;
 }

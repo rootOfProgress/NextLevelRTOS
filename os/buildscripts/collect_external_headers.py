@@ -19,7 +19,7 @@ public_functions = [
     'link_adc_src',
     'lock_mutex',
     'release_mutex',
-    'read_global_timer'
+    'read_global_timer',
 ]
 
 arch = list(sys.argv)[1]

@@ -1,6 +1,8 @@
 #ifndef SOFT_CRC_H
 #define SOFT_CRC_H
 
+#include <stdint.h>
+
 /**
  * @brief Calculate CRC-32 for a single byte, updating the previous CRC value.
  *
@@ -13,6 +15,6 @@
  *
  * @return Updated CRC-32 value.
  */
-unsigned int soft_crc32(unsigned int previous_crc, char data);
+unsigned int soft_crc32(uint32_t previous_crc, uint8_t data);
 
 #endif

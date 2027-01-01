@@ -46,7 +46,7 @@ int init_scheduler(void)
 
 
   // @temporary disabled
-  if ((rtcError = RTC_init()) == RTC_NoError)
+  if (0 && (rtcError = RTC_init()) == RTC_NoError)
   {
     TimeRepresentation_t defaultTime;
     DateRepresentation_t defaultDate;
@@ -312,6 +312,47 @@ void force_pid0_into_running(void)
   }
 }
 
+#if defined(__ARM_ARCH_6M__)
+#include "core/exception_inlines.h"
+
+/*
+ * ARMv6-M: the C part of the context switch. Takes the psp of the preempted
+ * task (r4-r11 already saved below its hardware frame by svcall/systick isr)
+ * and returns the saved sp of the next task.
+ */
+unsigned int __attribute__((used)) pendsv_switch_context(unsigned int psp_of_preempted_task)
+{
+  if (DEBUG)
+  {
+    process_stats.num_of_pendsv++;
+  }
+
+  ((Tcb_t*) task_to_preserve->data)->sp = psp_of_preempted_task;
+  switch_task();
+
+  return ((Tcb_t*) currently_running->data)->sp;
+}
+
+/*
+ * Written as naked function: the compiler must not save/restore any of
+ * r4-r11 around the restore of the next task's registers.
+ */
+void __attribute__((naked)) pendsv_isr(void)
+{
+  __asm volatile (
+    ARMV6M_ASM_BEGIN
+    "cpsid i\n"
+    "mrs r0, psp\n"
+    "push {r3, lr}\n"          // r3 only keeps the msp 8 byte aligned
+    "bl pendsv_switch_context\n"
+    "mov r2, r0\n"
+    ARMV6M_RESTORE_R4_R11_FROM_R2
+    "cpsie i\n"
+    "pop {r3, pc}\n"           // exception return via EXC_RETURN in pc
+    ARMV6M_ASM_END
+  );
+}
+#else
 void __attribute__ ((hot)) pendsv_isr(void)
 {
   disable_irq();
@@ -336,6 +377,7 @@ void __attribute__ ((hot)) pendsv_isr(void)
     "msr psp, r2\n"
   );
 }
+#endif
 
 void collect_os_statistics(char* statistic)
 {

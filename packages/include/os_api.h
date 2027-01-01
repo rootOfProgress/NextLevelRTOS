@@ -1,6 +1,7 @@
 #ifndef OS_API_H
 #define OS_API_H
-#include "addresses.h"
+// resolved via the include path: include/arch/<ARCH>/addresses.h or include/addresses.h (f401)
+#include <addresses.h>
 
 // @todo forwarddeclaration is a workaround!!
 typedef struct GpioObject GpioObject_t;
@@ -49,9 +50,9 @@ typedef enum {
     getIoBuffer,
     wakeupIoHandler,
     disableIrReception,
-    enableIrReception
+    enableIrReception,
+    getLifetime
 } TrapType_t;
-
 
 static inline __attribute__((always_inline)) NO_OPT void svcall( unsigned int svc_number)
 {
@@ -78,5 +79,7 @@ __asm volatile ("mov r9, %[input]"
 __asm volatile ("svc 0\n");
 
 }
+
+
 
 #endif

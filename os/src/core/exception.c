@@ -13,6 +13,29 @@
 
 volatile unsigned int svc_number = 0;
 
+#if defined(__ARM_ARCH_6M__)
+/*
+ * Naked: no compiler generated prologue may touch r4-r11 (e.g. the -O0 frame
+ * pointer r7) before they are saved for the preempted task.
+ */
+void __attribute__((naked)) systick_isr()
+{
+  __asm__ volatile (
+    ARMV6M_ASM_BEGIN
+    ARMV6M_SKIP_IF_NOT_PSP("1f")
+    ARMV6M_SAVE_R4_R11_TO_PSP
+    "1:\n"
+    // set_pendsv(): ICSR (0xE000ED04) PENDSVSET, bit 28
+    "ldr r2, =0xE000ED04\n"
+    "movs r3, #1\n"
+    "lsls r3, r3, #28\n"
+    "str r3, [r2]\n"
+    "bx lr\n"
+    ".ltorg\n"
+    ARMV6M_ASM_END
+  );
+}
+#else
 void ISR_INTERNAL NO_OPT systick_isr()
 {
   __asm__ volatile (
@@ -25,6 +48,7 @@ void ISR_INTERNAL NO_OPT systick_isr()
 
   set_pendsv();
 }
+#endif
 
 USED void uprint(UNUSED volatile unsigned int* transfer_info )
 {
@@ -47,6 +71,23 @@ void NO_OPT kprint(void)
 
 void svcall_isr()
 {  
+#if defined(__ARM_ARCH_6M__)
+  // save r4-r11 and fetch the svc number (r6) in one block, so that the
+  // compiler cannot reuse r6 in between
+  {
+    unsigned int svc_number_of_caller;
+    __asm__ volatile (
+      ARMV6M_ASM_BEGIN
+      ARMV6M_SKIP_IF_NOT_PSP("1f")
+      ARMV6M_SAVE_R4_R11_TO_PSP
+      "1:\n"
+      "mov %0, r6\n"
+      ARMV6M_ASM_END
+      : "=r"(svc_number_of_caller) :: "r2", "cc", "memory"
+    );
+    svc_number = svc_number_of_caller;
+  }
+#else
   __asm__ volatile (
     "TST lr, #4\n"
     "ITTT NE\n"
@@ -56,6 +97,7 @@ void svcall_isr()
   );
   
   __asm__ volatile("mov %0, r6" : "=r"(svc_number));
+#endif
 
   switch (svc_number)
   {
@@ -67,12 +109,26 @@ void svcall_isr()
 
     Tcb_t* tcb_of_pid0 = ((Tcb_t*)currently_running->data);
 
+#if defined(__ARM_ARCH_6M__)
+    // load r4-r11 of the first task, switch to psp / thread mode
+    __asm__ volatile (
+      ARMV6M_ASM_BEGIN
+      "mov r2, %[sp]\n"
+      ARMV6M_RESTORE_R4_R11_FROM_R2
+      "movs r0, #2\n"
+      "mvns r0, r0\n" // r0 = 0xfffffffd: return to thread mode, use psp
+      "bx r0\n"
+      ARMV6M_ASM_END
+      :: [sp] "r" (tcb_of_pid0->sp) : "r0", "r2", "memory"
+    );
+#else
     __asm__ volatile ("mov r0, %[sp]" :: [sp] "r" (tcb_of_pid0->sp));
     __asm__ volatile ("ldmia.w  r0!, {r4-r11}");
     __asm__ volatile ("msr psp, r0");
     __asm__ volatile ("mov r1, 0xfffffffd");
     __asm__ volatile ("mov lr, 0xfffffffd");
     __asm__ volatile ("bx lr");
+#endif
 
     return;
   case printMsg:
@@ -139,17 +195,13 @@ void svcall_isr()
     restore_psp();
     return;
   case getLifetime:
-    // todo
     OsLifetime_t *lifetime;
     __asm__ volatile ("mov %0, r9" : "=r"(lifetime));
     
     lifetime->version.version_number = VersionOfLifetimeInfo;
     lifetime->version.size_of_struct = sizeof(OsLifetime_t) - sizeof(VersionOfStructure_t);
-
-    asm("bkpt");
     update_memory_statistic(&lifetime->memoryStat);
     update_process_statistic(&lifetime->processStat);
-    asm("bkpt");
     restore_psp();
     return;
   default:

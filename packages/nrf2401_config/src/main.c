@@ -5,7 +5,7 @@
 #include "uart.h"
 #include "os_api.h"
 
-#define SV_YIELD_TASK __asm volatile ("mov r6, 2\n" \
+#define SV_YIELD_TASK __asm volatile ("movs r6, #2\n" \
                                   "svc 0\n")
 
 
@@ -20,7 +20,7 @@ Nrf24l01Registers_t nrf24l01_regs;
 int __attribute((section(".main"))) __attribute__((__noipa__))  __attribute__((optimize("O0"))) main(void)
 {   
     // driver handels that
-    // init_spi();
+    init_spi();
 
     Nrf24l01Registers_t current_nrf_config;
 

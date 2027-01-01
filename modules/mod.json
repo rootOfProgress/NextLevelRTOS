@@ -24,7 +24,7 @@
             "run" : 0,
             "amount" : 1
         },
-    "weathernode":
+    "weatherNodeV2":
         {
             "run" : 0,
             "amount" : 1
