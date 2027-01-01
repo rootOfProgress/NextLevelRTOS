@@ -1,11 +1,30 @@
 CC := arm-none-eabi-gcc
 AS := arm-none-eabi-as
+PYTHON ?= $(shell command -v python3 || command -v python)
 NON_OS_SRC := ../modules
 INC = -Iinclude -Iinclude/shared -I$(NON_OS_SRC)/include/ -I./arch/$(ARCH)/include/
 LINK = link.ld
 
+ifneq ($(filter-out clean clean_objects,$(or $(MAKECMDGOALS),all)),)
+ifeq ($(wildcard arch/$(ARCH)/Makefile),)
+$(error Unknown ARCH='$(ARCH)'. Available: $(notdir $(patsubst %/Makefile,%,$(wildcard arch/*/Makefile))))
+endif
+endif
+
+# Optional per-architecture settings (CPU, module config, link archives, ...).
+# Architectures without an arch.mk use the Cortex-M4 defaults below.
+-include arch/$(ARCH)/arch.mk
+
+CPU ?= cortex-m4
+MODULE_CONFIG ?= $(NON_OS_SRC)/mod.json
+LINK_ARCHIVES ?= ../../packages/lib/archives/*.a
+MATH_LIB_DIR ?= ../lib/math/nofp
+ARCH_CFLAGS ?=
+ASFLAGS ?=
+export CPU LINK_ARCHIVES MATH_LIB_DIR
+
 CFLAGS = -O3  \
-	 -mcpu=cortex-m4 -mthumb \
+	 -mcpu=$(CPU) -mthumb \
 	 -g -nostartfiles -ffreestanding -ffunction-sections -Wall -Wextra -static \
 	 -Wno-implicit-fallthrough -fsingle-precision-constant 
 
@@ -53,6 +72,9 @@ CFLAGS += -DTEST=0
 endif
 
 ifeq (1,$(HWFP))
+ifeq (1,$(NO_HWFP))
+$(error ARCH=$(ARCH) ($(CPU)) has no FPU, build with HWFP=0)
+endif
 CFLAGS += -mfloat-abi=hard
 CFLAGS += -mfpu=fpv4-sp-d16
 CFLAGS += -DHWFP=1
@@ -62,6 +84,8 @@ CFLAGS += -DHWFP=0
 endif
 
 CFLAGS += -DARCH
+CFLAGS += -DARCH_$(shell echo $(ARCH) | tr a-z A-Z)=1
+CFLAGS += $(ARCH_CFLAGS)
 CFLAGS += -DGIT_HASH_PARSED="0x"$(shell git rev-parse --short HEAD )
 
 export CFLAGS
@@ -71,7 +95,7 @@ build_platform_$(ARCH):
 
 build_non_os_src:
 # stage1: check for necessary modules
-	python $(NON_OS_SRC)/collect_activated_modules.py $(CURDIR)
+	$(PYTHON) $(NON_OS_SRC)/collect_activated_modules.py $(CURDIR) $(MODULE_CONFIG)
 # stage2: build sources from results
 	make -C $(NON_OS_SRC)
 
@@ -86,7 +110,7 @@ build_base_kernel: $(SRC)
 
 compile_asm: $(SRC_AS)
 	@echo "Compile Assembly Sources..."
-	$(AS) $^ -o ./build/asm.o
+	$(AS) $(ASFLAGS) $^ -o ./build/asm.o
 
 link_objects: 
 	@echo "Execute Linker Stage..."
