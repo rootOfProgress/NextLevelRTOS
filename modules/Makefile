@@ -1,4 +1,4 @@
-PACKAGES= weatherNodeV2
+PACKAGES= aquarium_node
 .PHONY: all clean
 all: 
 	for p in $(PACKAGES); do \

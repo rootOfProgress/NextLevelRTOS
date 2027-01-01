@@ -8,6 +8,12 @@
 #include "nrf24l01_types.h"
 #include <stdint.h>
 
+// chip enable pin, the arch spi.h may override it (g070: PC9)
+#ifndef NRF_CE_PORT
+#define NRF_CE_PORT 'A'
+#define NRF_CE_PIN 5
+#endif
+
 GpioObject_t gpio_pa5_ce;
 TxObserve_t tx_observe;
 unsigned int timeToSettle;
@@ -47,7 +53,7 @@ void flush_current_tx_state(void)
   tx_observe.totalPackages = 0;
 }
 
-void get_nrf_config(Nrf24l01Registers_t* current_nrf_config)
+void get_nrf_config(Nrf24l01Registers_t *current_nrf_config)
 {
   current_nrf_config->config = get_nrf_register(CONFIG);
   current_nrf_config->en_aa = get_nrf_register(EN_AA);
@@ -75,7 +81,6 @@ void get_nrf_config(Nrf24l01Registers_t* current_nrf_config)
   current_nrf_config->fifo_status = get_nrf_register(FIFO_STATUS);
   current_nrf_config->dyndp = get_nrf_register(DYNDP);
   current_nrf_config->feature = get_nrf_register(FEATURE);
-
 }
 
 void clear_ir_maxrt_flag(void)
@@ -113,7 +118,7 @@ void request_channel_change(TxConfig_t *tx_config, char *receivedAckPackage)
   {
     outBuffer[i] = 0;
   }
-  RxConfig_t *rxConfig = (RxConfig_t*) outBuffer;
+  RxConfig_t *rxConfig = (RxConfig_t *)outBuffer;
   rxConfig->identifier = 0x12345678;
   rxConfig->configMask = ChangeChannel;
 
@@ -127,7 +132,7 @@ void request_channel_change(TxConfig_t *tx_config, char *receivedAckPackage)
 #endif
 }
 
-char configure_device(Nrf24l01Registers_t* nrf_regs, __attribute__((unused)) OperatingMode_t mode)
+char configure_device(Nrf24l01Registers_t *nrf_regs, __attribute__((unused)) OperatingMode_t mode)
 {
   init_spi();
   // @todo
@@ -137,8 +142,8 @@ char configure_device(Nrf24l01Registers_t* nrf_regs, __attribute__((unused)) Ope
   tx_observe.totalPackages = 0;
   // gpio_b7.pin = 7;
   // gpio_b7.port = 'B';
-  gpio_pa5_ce.port = 'A';
-  gpio_pa5_ce.pin = 5;
+  gpio_pa5_ce.port = NRF_CE_PORT;
+  gpio_pa5_ce.pin = NRF_CE_PIN;
   init_gpio(&gpio_pa5_ce);
   unset_ce();
   nrf_power_off();
@@ -157,7 +162,7 @@ char configure_device(Nrf24l01Registers_t* nrf_regs, __attribute__((unused)) Ope
   {
     return 0;
   }
-// clear_bit_nrf_register(CONFIG, 3);
+  // clear_bit_nrf_register(CONFIG, 3);
   set_nrf_register_long(RX_ADDR_P0, nrf_regs->rx_addr_p0);
   set_nrf_register_long(RX_ADDR_P1, nrf_regs->rx_addr_p1);
   // replace_nrf_register(RX_ADDR_P2, nrf_regs->rx_addr_p2);
@@ -186,8 +191,7 @@ char configure_device(Nrf24l01Registers_t* nrf_regs, __attribute__((unused)) Ope
     if (config.rf_ch != nrf_regs->rf_ch ||
         config.rf_setup != nrf_regs->rf_setup ||
         config.setup_aw != nrf_regs->setup_aw ||
-        config.en_rxaddr != nrf_regs->en_rxaddr
-       )
+        config.en_rxaddr != nrf_regs->en_rxaddr)
     {
       return 0;
     }
@@ -218,12 +222,12 @@ void stop_listening()
 
 void nrf_flush_rx(void)
 {
-  transfer(-1, 0, FlushRX, (void*) 0);
+  transfer(-1, 0, FlushRX, (void *)0);
 }
 
 void nrf_flush_tx(void)
 {
-  transfer(-1, 0, FlushTX, (void*) 0);
+  transfer(-1, 0, FlushTX, (void *)0);
 }
 
 static unsigned int check_tx_availability(void)
@@ -243,7 +247,7 @@ static unsigned int check_tx_availability(void)
   return 1;
 }
 
-uint8_t load_tx_buffer(unsigned int length, char* payload)
+uint8_t load_tx_buffer(unsigned int length, char *payload)
 {
   char fifo_status = get_nrf_register(FIFO_STATUS);
   if (fifo_status & (1 << 5)) // fifo full
@@ -278,8 +282,8 @@ unsigned int transmit_single_package(char settle)
   return 1;
 }
 
-PackageFrame_t* assemblePackage(char sendTransmitterState, 
-                                char *payload, 
+PackageFrame_t *assemblePackage(char sendTransmitterState,
+                                char *payload,
                                 unsigned int rawPayloadSize,
                                 unsigned int *numberOfPackages)
 {
@@ -289,27 +293,25 @@ PackageFrame_t* assemblePackage(char sendTransmitterState,
   }
 
   unsigned int numberOfRawPayloadPackages = (rawPayloadSize / MaxUseablePayloadSize) + ((rawPayloadSize % MaxUseablePayloadSize == 0) ? 0 : 1);
-  unsigned int totalSize = numberOfRawPayloadPackages * sizeof(unsigned int) + 
+  unsigned int totalSize = numberOfRawPayloadPackages * sizeof(unsigned int) +
                            numberOfRawPayloadPackages * sizeof(unsigned int) +
                            rawPayloadSize +
                            (sendTransmitterState ? sizeof(TransmitterState_t) : 0);
   unsigned int totalPackages = (totalSize / MaxPayloadWeight) + ((totalSize % MaxPayloadWeight == 0) ? 0 : 1);
-  // asm("bkpt");
-  // unsigned int totalPackages = (totalSize + sizeof(PackageFrame_t) - 1) / sizeof(PackageFrame_t);
   *numberOfPackages = totalPackages;
 
-  char *packageArray = (char*) osCoreFunctions[allocateFunctionPtr].funcWithArg(totalPackages * sizeof(PackageFrame_t));
-  
+  char *packageArray = (char *)osCoreFunctions[allocateFunctionPtr].funcWithArg(totalPackages * sizeof(PackageFrame_t));
+
   if (!packageArray)
   {
-    return (PackageFrame_t*) 0;
+    return (PackageFrame_t *)0;
   }
-  for (unsigned int  i = 0; i < totalPackages * sizeof(PackageFrame_t); i++)
+  for (unsigned int i = 0; i < totalPackages * sizeof(PackageFrame_t); i++)
   {
     packageArray[i] = 0;
   }
 
-  PackageFrame_t *frames = (PackageFrame_t*) packageArray;
+  PackageFrame_t *frames = (PackageFrame_t *)packageArray;
 
   frames[0].containsTransmitterState = sendTransmitterState;
 
@@ -319,16 +321,18 @@ PackageFrame_t* assemblePackage(char sendTransmitterState,
   {
     frames[packageIndex].indexOfThisPackage = (packageIndex + 1);
     frames[packageIndex].totalAmountOfPackages = totalPackages;
-    // frames[packageIndex].indexOfThisPackage = 1;
-    // frames[packageIndex].totalAmountOfPackages = 0;
     unsigned int payloadDstPtr = 0;
 
     if (sendTransmitterState && packageIndex == 0)
     {
-      char *ptrToTxObserve = (char*) &tx_observe;
+      TransmitterState_t tmpState;
+      tmpState.currentChannel = tx_observe.currentChannel;
+      tmpState.signalStrength = (char) tx_observe.signalStrength;
+      tmpState.retransmitsForThisPackage = tx_observe.retransmitCount;
+      tmpState.totalLostPackages = tx_observe.totalLostPackages;
+      char *ptrToTxObserve = (char *)&tmpState;
       for (unsigned int j = 0; j < sizeof(TransmitterState_t); j++)
       {
-        // copy tx observe to package start 
         frames[packageIndex].payload[payloadDstPtr++] = ptrToTxObserve[j];
       }
     }
@@ -337,7 +341,7 @@ PackageFrame_t* assemblePackage(char sendTransmitterState,
     {
       frames[packageIndex].payload[payloadDstPtr++] = payload[payloadSrcPtr++];
     }
-    
+
     unsigned int crc = 0xFFFFFFFF;
 
     if (endpointIsRaspberryPi)
@@ -347,14 +351,14 @@ PackageFrame_t* assemblePackage(char sendTransmitterState,
       {
         crc = soft_crc32(crc, startOfCurrentFrame[i]);
       }
-    } 
+    }
     else
     {
       // @deprecated
       crc_reset();
       for (unsigned int i = 0; i < MaxPayloadSizeWithoutCRC; i++)
       {
-        crc_feed((unsigned int) frames[packageIndex].payload[i]);
+        crc_feed((unsigned int)frames[packageIndex].payload[i]);
       }
       crc = crc_read();
     }
@@ -371,19 +375,22 @@ unsigned int transmit_all_packages(void)
     return 0;
   }
   set_ce();
-  while (!(get_nrf_register(FIFO_STATUS) & (1 << 4))) {}
+  while (!(get_nrf_register(FIFO_STATUS) & (1 << 4)))
+  {
+  }
   unset_ce();
   return 1;
 }
 
 RxAckStatusMask_t __attribute__((optimize("O0"))) transmit_with_autoack(TxConfig_t *tx_config,
-    char *receivedAckPackage,
-    char *outBuffer,
-    char *inBuffer,
-    unsigned int payloadSize)
+                                                                        char *receivedAckPackage,
+                                                                        char *outBuffer,
+                                                                        char *inBuffer,
+                                                                        unsigned int payloadSize,
+                                                                        char sendTransmitterState)
 {
   unsigned int numberOfPackages;
-  PackageFrame_t *frames = assemblePackage(0, outBuffer, payloadSize, &numberOfPackages);
+  PackageFrame_t *frames = assemblePackage(sendTransmitterState, outBuffer, payloadSize, &numberOfPackages);
   RxAckStatusMask_t ackStatus = RxAckNotReceived;
 
   if (!frames)
@@ -399,12 +406,14 @@ RxAckStatusMask_t __attribute__((optimize("O0"))) transmit_with_autoack(TxConfig
     {
       ackStatus = RxAckNotReceived;
 
-      load_tx_buffer(MaxPayloadWeight, (char*) &frames[idOfCurrentPackage]);
+      load_tx_buffer(MaxPayloadWeight, (char *)&frames[idOfCurrentPackage]);
       transmit_single_package(1);
 
       enable_rx_and_listen();
       tStart = osCoreFunctions[readTimerFunctionPtr].funcNoArg();
-      while ((osCoreFunctions[readTimerFunctionPtr].funcNoArg() - tStart) < tx_config->autoRetransmitDelay) {}
+      while ((osCoreFunctions[readTimerFunctionPtr].funcNoArg() - tStart) < tx_config->autoRetransmitDelay)
+      {
+      }
       disable_rx();
 
       if (!(*receivedAckPackage))
@@ -431,7 +440,7 @@ RxAckStatusMask_t __attribute__((optimize("O0"))) transmit_with_autoack(TxConfig
               expectedCrcValue = soft_crc32(expectedCrcValue, inBuffer[i]);
             }
 
-            char *dst = (char*) &sentCrcValue;
+            char *dst = (char *)&sentCrcValue;
 
             for (unsigned int i = 8, j = 0; i < 12; i++, j++)
             {
@@ -463,10 +472,10 @@ RxAckStatusMask_t __attribute__((optimize("O0"))) transmit_with_autoack(TxConfig
   }
 
   tx_observe.totalRetransmits += tx_observe.retransmitCount;
-  tx_observe.signalStrength = (unsigned int)( (float) ( ((float)  tx_observe.totalPackages / ((float)  tx_observe.totalPackages + (float)  tx_observe.totalRetransmits) )) * 100);
-  
-  osCoreFunctions[deallocateFunctionPtr].funcWithArgAndPtr((unsigned int*) frames);
-  
+  tx_observe.signalStrength = (unsigned int)((float)(((float)tx_observe.totalPackages / ((float)tx_observe.totalPackages + (float)tx_observe.totalRetransmits))) * 100);
+
+  osCoreFunctions[deallocateFunctionPtr].funcWithArgAndPtr((unsigned int *)frames);
+
   return ackStatus;
 }
 
@@ -517,7 +526,7 @@ void clear_tx_ds_flag(void)
   set_bit_nrf_register(STATUS, 5);
 }
 
-void nrf_receive_payload(unsigned int payload_length, char* buffer)
+void nrf_receive_payload(unsigned int payload_length, char *buffer)
 {
   transfer(-1, payload_length, RRxPayload, buffer);
 }

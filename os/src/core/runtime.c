@@ -12,6 +12,7 @@
 #include "shared/health.h"
 #include "irq/gpio_isr.h"
 #include "rtc.h"
+#include "lang.h"
 #include "scheduler_shared.h"
 
 typedef enum RebootTypes RebootTypes_t;
@@ -214,6 +215,9 @@ void NO_OPT external_io_runner(void)
 
 void __attribute__((__noipa__)) __attribute__((optimize("O0"))) idle_runner(void)
 {
+  unsigned int timestampOnEnteringIdleTask = read_global_timer();
+  unsigned int osIsReadyToSetDeviceAsleep = false;
+
   init_exti_isr_handling();
 
   // execute non-os modules
@@ -298,7 +302,13 @@ void __attribute__((__noipa__)) __attribute__((optimize("O0"))) idle_runner(void
     // now, os enters sleep only if the idle runner is the only one in line.
     if (running_tasks->size == 1)
     {
-      if (!DEBUG)
+      // Enter sleep mode only after 10 seconds
+      if(!osIsReadyToSetDeviceAsleep && ((read_global_timer() - timestampOnEnteringIdleTask) > 10000000))
+      {
+        osIsReadyToSetDeviceAsleep = true;
+      }
+
+      if (DEBUG && osIsReadyToSetDeviceAsleep)
       {
         sleep();
       }
@@ -353,6 +363,7 @@ void ISR_INTERNAL usage_fault_handler(void)
 
   UsageFaultStatus_t* usagefault_status = (UsageFaultStatus_t*) ((unsigned int*) 0xE000ED2A);
 
+#if !defined(__ARM_ARCH_6M__)
   // activate fpu
   if (usagefault_status->nocp)
   {
@@ -366,6 +377,9 @@ void ISR_INTERNAL usage_fault_handler(void)
     );
     return;
   }
+#else
+  (void) usagefault_status;
+#endif
 
   // check sanity of other tasks
 

@@ -209,21 +209,23 @@ void led()
   }
 }
 
-void processMeasurement(NodePackage_t *package)
+unsigned int processMeasurement(NodePackage_t *package)
 {
   unsigned int am2302Retries = 50;
-
+  unsigned int isValid = 0;
   while (am2302Retries++ < Am2302RetryCount)
   {
-    if (am2302_do_measurement(&package->readings))
+    if ((isValid = am2302_do_measurement(&package->readings)))
     {
       break;
     }
   }
+  return isValid;
 }
 
 int __attribute((section(".main"))) __attribute__((__noipa__)) __attribute__((optimize("O0"))) weatherNodeV2(void)
 {
+  char sendTransmitterState = 1;
   NodePackage_t *package = (NodePackage_t*) outBuffer;
   NodeState_t nodeState = NodeOperation_ProcessWeatherdata;
 
@@ -309,10 +311,12 @@ int __attribute((section(".main"))) __attribute__((__noipa__)) __attribute__((op
   {
     char *payloadPtr = outBuffer;
     unsigned int basePayloadWeight = 0;
+
+    unsigned int measurementIsValid = 0;
     switch (nodeState)
     {
     case NodeOperation_ProcessWeatherdata:
-      processMeasurement(package);
+      measurementIsValid = processMeasurement(package);
       // basePayloadWeight += sizeof(Am2302Readings_t);
       package->meta.packageType = (char) PackageType_WeatherData;
       break;    
@@ -326,11 +330,19 @@ int __attribute((section(".main"))) __attribute__((__noipa__)) __attribute__((op
       break;
     }
 
+    if (!measurementIsValid)
+    {
+      continue;
+    }
+
+    
+
     RxAckStatusMask_t rxAckStatus = transmit_with_autoack(&tx_config, 
                                                           &receivedAckPackage, 
                                                           outBuffer, 
                                                           rx_answer, 
-                                                          sizeof(NodePackage_t));
+                                                          sizeof(NodePackage_t),
+                                                          1);
     
     if (rxAckStatus & RxAckReceived)
     {
@@ -355,9 +367,9 @@ int __attribute((section(".main"))) __attribute__((__noipa__)) __attribute__((op
           break;
         case Ack_RequestLifetime:
           // send Lifetime, wip
-          unsigned int *healthPtr = (unsigned int *) allocate(sizeof(OsLifetime_t));
-        //   svcall_param(13, (unsigned int) healthPtr);
-          OsLifetime_t *health = (OsLifetime_t *) healthPtr;
+          // unsigned int *healthPtr = (unsigned int *) allocate(sizeof(OsLifetime_t));
+          // svcall_param(getLifetime, (unsigned int) outBuffer);
+          // OsLifetime_t *health = (OsLifetime_t *) healthPtr;
           nodeState = NodeOperation_RequestLifetime;
           break;
         case Ack_RequestErrorCode:
@@ -368,6 +380,24 @@ int __attribute((section(".main"))) __attribute__((__noipa__)) __attribute__((op
           // send errorlog
           // package->environment.batteryHealth = 6;
           break;
+        // case Ack_SendTransmitterState:
+        //   sendTransmitterState = 1;
+        //   break;
+        // case Ack_DontSendTransmitterState:
+        //   sendTransmitterState = 0;
+        //   break;
+        // case Ack_EnterRxMode:
+        //   // todo: Unlink tx_receive_isr and relink with rx_receive_isr (see nrf2401_receive.c)
+        //   // extend this loop to sleep and check rx_condition, e.g. received byte + expected bytes , if match, do action.
+        //   break;
+        // case Ack_LeaveRxMode:
+        //   // todo: Relink with tx_receive_isr 
+
+        //   // todo
+        //   break;
+        // case Ack_MeasureBatteryState:
+        //   adc_start_conv_regular();
+        //   break;
         default:
           nodeState = NodeOperation_ProcessWeatherdata;
           break;
@@ -381,7 +411,7 @@ int __attribute((section(".main"))) __attribute__((__noipa__)) __attribute__((op
     // print((char*) &outBuffer, sizeof(NodePackage_t));
     // adc_start_conv_regular();
 
-    task_sleep(3000);
+    task_sleep(10000);
   }
   return 0;
 }

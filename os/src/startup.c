@@ -67,6 +67,7 @@ void __attribute__((optimize("O0"))) bootstrap(void)
   boot_flags.isColdStart = 1;
   boot_flags.reboot_type = IsColdStart;
 
+#if !defined(__ARM_ARCH_6M__)
   // enable external interrupt sources for tim2/3
   WRITE_REGISTER(CPU_NVIC_ISER0, READ_REGISTER(CPU_NVIC_ISER0) | 1 << 28 | 1 << 29);
 
@@ -75,7 +76,14 @@ void __attribute__((optimize("O0"))) bootstrap(void)
 
   // enable memfaults etc.
   WRITE_REGISTER(CPU_SCB_SHCSR, READ_REGISTER(CPU_SCB_SHCSR) | (0x1 << 16) | (0x1 << 17) | (0x1 << 18));
+#else
+  // ARMv6-M: unaligned accesses always fault, there are no configurable
+  // div0 traps (no hardware divider) and no mem/bus/usage fault handlers,
+  // everything escalates to the hard fault. Device interrupts are enabled
+  // by the platform (hal) code.
+#endif
 
+#if !defined(__ARM_ARCH_6M__)
   if (HWFP)
   {
     __asm(
@@ -87,6 +95,7 @@ void __attribute__((optimize("O0"))) bootstrap(void)
       "ISB\n"
     );
   }
+#endif
 
   KernelErrorCodes_t kernel_err;
   kernel_err = setup_kernel_runtime();
@@ -141,6 +150,9 @@ void dummy(void)
 
 }
 
+// Architectures with a different interrupt layout (e.g. g070) define
+// ARCH_PROVIDES_VECTOR_TABLE and bring their own table in arch/<ARCH>/src.
+#if !defined(ARCH_PROVIDES_VECTOR_TABLE)
 __attribute((section(".isr_vector")))
 unsigned int *isr_vectors[] =
 {
@@ -233,3 +245,4 @@ unsigned int *isr_vectors[] =
   (unsigned int *) NULL,
   (unsigned int *) NULL,
 };
+#endif

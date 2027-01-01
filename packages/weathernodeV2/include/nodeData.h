@@ -8,6 +8,7 @@ typedef enum PackageType
 {
   PackageType_WeatherData = 0,
   PackageType_DateTimeRequest,
+  PackageType_OsHealth
 } PackageType_t; 
 
 typedef struct
@@ -24,22 +25,26 @@ typedef struct
 } PayloadMetaData_t;
 
 // @deprecatec
-typedef struct 
-{
-  char totalLostPackages;
-  char retransmitsForThisPackage;
-  char signalStrength;
-  char reserved;
-  unsigned short batteryHealth;
-  char currentChannel;
-  char reserved1[3];
-} DeviceEnvironmentData_t;
+// typedef struct 
+// {
+//   char totalLostPackages;
+//   char retransmitsForThisPackage;
+//   char signalStrength;
+//   char reserved;
+//   unsigned short batteryHealth;
+//   char currentChannel;
+//   char reserved1[3];
+// } DeviceEnvironmentData_t;
 
 typedef struct NodeFrame 
 {
   StructHeader_t header;
   PayloadMetaData_t meta;
-  Am2302Readings_t readings;
+  union 
+  {
+    Am2302Readings_t readings;
+  } specific;
+  
 } NodePackage_t;
 
 #endif

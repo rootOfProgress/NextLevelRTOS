@@ -153,10 +153,10 @@ unsigned int __attribute__((optimize("O0"))) am2302_do_measurement(Am2302Reading
   measurement_results->temp = (unsigned short) (result >> 8) & 0xFFFF;
   measurement_results->flags = 0;
 
-  if (measurement_results->temp & 1 << 15)
-  {
-    measurement_results->flags |= TemperatureIsNegative;
-  }
+  // if (measurement_results->temp & 1 << 15)
+  // {
+  //   measurement_results->flags |= TemperatureIsNegative;
+  // }
 
   measurement_results->crc = (char) result & 0xFF;
 
@@ -171,6 +171,6 @@ unsigned int __attribute__((optimize("O0"))) am2302_do_measurement(Am2302Reading
   set_pin_on(&gpio);
     __asm ("CPSIE I");
 
-  measurement_results->temp &= ~(1 << 15);
-  return measurement_results->flags & CrcIsValid;
+  // measurement_results->temp &= ~(1 << 15);
+  return measurement_results->flags & CrcIsValid ? 1 : 0; 
 }

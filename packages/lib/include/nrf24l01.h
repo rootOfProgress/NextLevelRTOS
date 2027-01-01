@@ -484,7 +484,8 @@ RxAckStatusMask_t transmit_with_autoack(TxConfig_t *tx_config,
                                         char *receivedAckPackage,
                                         char *outBuffer,
                                         char *inBuffer,
-                                        unsigned int payloadSize);
+                                        unsigned int payloadSize,
+                                        char sendTransmitterState);
 TxObserve_t get_current_tx_state(void);
 void flush_current_tx_state(void);
 // void append_os_core_function(unsigned int (*function_ptr)());

@@ -10,7 +10,12 @@ typedef enum AckTypes
   Ack_ContainsTime,
   Ack_RequestLifetime,
   Ack_RequestErrorCode,
-  Ack_RequestErrorLog
+  Ack_RequestErrorLog,
+  Ack_SendTransmitterState,
+  Ack_DontSendTransmitterState,
+  Ack_EnterRxMode,
+  Ack_LeaveRxMode,
+  Ack_MeasureBatteryState
 } AckTypes_t;
 
 typedef struct AckPayload

@@ -50,21 +50,26 @@ unsigned int calculate_nvic_target_register(unsigned int nvic_number, NvicType_t
 
 void soft_reset(void)
 {
+#if defined(__ARM_ARCH_6M__)
+  // ARMv6-M has no VECTRESET (AIRCR bit 0), request a system reset instead:
+  // VECTKEY 0x05FA | SYSRESETREQ
+  __asm volatile ("dsb" ::: "memory");
+  WRITE_REGISTER(CPU_AIRCR_BASEADRESS, 0x05FA0000 | (1 << CPU_AIRCR_SYSRESETREQ));
+  __asm volatile ("dsb" ::: "memory");
+  while (1)
+  {}
+#else
   __asm("dsb");
   
   // Notify system to reset all peripherials
   WRITE_REGISTER(CPU_AIRCR_BASEADRESS, 0xFA05 | (1 << CPU_AIRCR_SYSRESETREQ));
-  // while (1)
-  // {
-  //   /* code */
-  // }
-  
   // Reboot. Note: Maybe undefined behaviour, better switch PC to entry function.
   WRITE_REGISTER(CPU_AIRCR_BASEADRESS, 0x05FA0001);
   __asm("dsb");
 
   // reboot went wrong
   __builtin_unreachable();
+#endif
 }
 
 
